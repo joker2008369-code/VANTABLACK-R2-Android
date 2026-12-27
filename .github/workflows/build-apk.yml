@@ -39,7 +39,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          yes | sdkmanager --licenses >/dev/null
+          # setup-android@v4 already accepts SDK licenses; avoid a broken-pipe failure from `yes`.
           sdkmanager --install \
             "platform-tools" \
             "platforms;android-35" \
