@@ -1,6 +1,8 @@
 name: Build VANTABLACK R2 APK
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -63,6 +65,24 @@ jobs:
           test -f "$PROJECT/android-app/build.gradle.kts"
           test -f "$PROJECT/android-native/src/main/cpp/CMakeLists.txt"
           echo "VB_PROJECT_DIR=$PROJECT" >> "$GITHUB_ENV"
+
+      - name: Capture Android Kotlin source for compile repair
+        working-directory: ${{ github.workspace }}/.ci-vb-source/Vantablack
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo '===== android-native/build.gradle.kts ====='
+          sed -n '1,240p' android-native/build.gradle.kts
+          echo '===== K3MlKitOcr.kt ====='
+          sed -n '1,220p' android-native/src/main/kotlin/com/vantablack/nativeengine/K3MlKitOcr.kt
+          echo '===== VantablackNativeOcrBridge.kt (1-180) ====='
+          sed -n '1,180p' android-native/src/main/kotlin/com/vantablack/nativeengine/VantablackNativeOcrBridge.kt
+          echo '===== VantablackNativeOcrBridge.kt (280-360) ====='
+          sed -n '280,360p' android-native/src/main/kotlin/com/vantablack/nativeengine/VantablackNativeOcrBridge.kt
+          echo '===== VantablackNativeOcrBridge.kt (430-510) ====='
+          sed -n '430,510p' android-native/src/main/kotlin/com/vantablack/nativeengine/VantablackNativeOcrBridge.kt
+          echo '===== OCR_MODES declarations/usages ====='
+          grep -R -n 'OCR_MODES\|object TextRecognition\|getClient' android-native/src/main/kotlin || true
 
       - name: Verify the embedded Python source
         shell: bash
