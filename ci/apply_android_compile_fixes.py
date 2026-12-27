@@ -2,6 +2,7 @@
 """Apply narrowly-scoped Kotlin build fixes to the embedded VANTABLACK source."""
 
 from pathlib import Path
+import re
 import sys
 
 project = Path(sys.argv[1]).resolve()
@@ -96,4 +97,27 @@ replace_exact(
     "BitmapFactory.decodeByteArray(maskBytes, maskOffset, maskLength, options)",
 )
 
-print("Applied 5 verified Android Kotlin compile fixes to the extracted VANTABLACK source.")
+# Public API types from AndroidX WebKit appear in VantablackNativeOcrBridge's
+# public supertypes, so downstream Android modules must receive this dependency.
+native_gradle = project / "android-native/build.gradle.kts"
+replace_exact(
+    native_gradle,
+    'implementation("androidx.webkit:webkit:1.12.1")',
+    'api("androidx.webkit:webkit:1.12.1")',
+)
+
+# Enable BuildConfig generation explicitly for the app module (AGP 8+).
+app_gradle = project / "android-app/build.gradle.kts"
+app_source = app_gradle.read_text(encoding="utf-8")
+if "buildConfig = true" not in app_source:
+    app_source, count = re.subn(
+        r"(android\s*\{\s*\n)",
+        r"\1    buildFeatures {\n        buildConfig = true\n    }\n\n",
+        app_source,
+        count=1,
+    )
+    if count != 1:
+        raise SystemExit("Could not safely enable BuildConfig in android-app/build.gradle.kts")
+    app_gradle.write_text(app_source, encoding="utf-8")
+
+print("Applied verified Kotlin, WebKit API exposure, and BuildConfig fixes to the extracted VANTABLACK source.")
