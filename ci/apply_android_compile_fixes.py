@@ -46,6 +46,46 @@ if module_check_count == 3:
 elif module_check_count == 0 and '.put("bundled", true)' in bridge_source and '.put("scripts", JSONArray(K3MlKitOcr.AVAILABLE_SCRIPTS))' in bridge_source:
     # Bundled ML Kit scripts do not use Google Play-services ModuleInstall.
     pass
+elif module_check_count == 0 and '.put("bundled", false)' in bridge_source:
+    # Validate the dedicated Unbundled/GMS path rather than accepting a loose marker.
+    model_manager_file = native / "GoogleMlKitTextModelManager.kt"
+    if not model_manager_file.is_file():
+        raise SystemExit("Unbundled ML Kit bridge is missing GoogleMlKitTextModelManager.kt")
+    manager_source = model_manager_file.read_text(encoding="utf-8")
+    required_bridge_markers = (
+        "fun checkOcrModel(requestId: String)",
+        "fun installOcrModel(requestId: String)",
+        "GoogleMlKitTextModelManager.areAllScriptsInstalled(appContext)",
+        "GoogleMlKitTextModelManager.installAllScripts(appContext)",
+        '.put("managedBy", "Google Play services")',
+        '.put("engine", "google-ml-kit")',
+        '.put("bundled", false)',
+    )
+    required_manager_markers = (
+        "object GoogleMlKitTextModelManager",
+        "TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)",
+        "TextRecognition.getClient(JapaneseTextRecognizerOptions.Builder().build())",
+        "TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())",
+        "TextRecognition.getClient(KoreanTextRecognizerOptions.Builder().build())",
+        "TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())",
+        "ModuleInstall.getClient(context.applicationContext)",
+        "areModulesAvailable(*clients.toTypedArray())",
+        "ModuleInstallRequest.newBuilder().setListener(listener)",
+        "requestBuilder.addApi(it)",
+        "client.installModules(requestBuilder.build()).awaitResult()",
+        "ModuleInstallStatusUpdate.InstallState.STATE_COMPLETED",
+        "ModuleInstallStatusUpdate.InstallState.STATE_FAILED",
+        "ModuleInstallStatusUpdate.InstallState.STATE_CANCELED",
+    )
+    missing_bridge = [marker for marker in required_bridge_markers if marker not in bridge_source]
+    missing_manager = [marker for marker in required_manager_markers if marker not in manager_source]
+    if missing_bridge or missing_manager:
+        details = []
+        if missing_bridge:
+            details.append("bridge: " + ", ".join(missing_bridge))
+        if missing_manager:
+            details.append("manager: " + ", ".join(missing_manager))
+        raise SystemExit("Unbundled ML Kit bridge validation failed; missing " + "; ".join(details))
 else:
     raise SystemExit("Unrecognized OCR model-install bridge; refusing an unsafe patch")
 
@@ -135,4 +175,4 @@ if "buildConfig = true" not in app_source:
         raise SystemExit("Could not safely enable BuildConfig in android-app/build.gradle.kts")
     app_gradle.write_text(app_source, encoding="utf-8")
 
-print("Applied verified Kotlin, WebKit API exposure, and BuildConfig fixes to the extracted VANTABLACK source.")
+print("Verified the selected OCR model-install path and applied Kotlin, WebKit API exposure, and BuildConfig fixes.")
