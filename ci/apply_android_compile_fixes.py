@@ -21,18 +21,33 @@ def replace_exact(path: Path, old: str, new: str, expected: int = 1) -> None:
     path.write_text(source.replace(old, new), encoding="utf-8")
 
 
-replace_exact(
-    ocr_file,
-    'mode.lowercase().takeIf { it in OCR_MODES } ?: "accurate"',
-    'mode.lowercase().takeIf { it == "accurate" || it == "balanced" || it == "fast" } ?: "accurate"',
-)
+# Support both the legacy Play-services OCR engine and the bundled multi-script engine.
+ocr_source = ocr_file.read_text(encoding="utf-8")
+legacy_mode = 'mode.lowercase().takeIf { it in OCR_MODES } ?: "accurate"'
+if legacy_mode in ocr_source:
+    replace_exact(
+        ocr_file,
+        legacy_mode,
+        'mode.lowercase().takeIf { it == "accurate" || it == "balanced" || it == "fast" } ?: "accurate"',
+    )
+elif 'val normalizedMode = mode.lowercase().trim()' not in ocr_source:
+    raise SystemExit("Unrecognized native OCR mode handling; refusing an unsafe patch")
 
-replace_exact(
-    bridge_file,
-    "areModulesAvailable(arrayOf(engine.optionalModuleApi))",
-    "areModulesAvailable(engine.optionalModuleApi)",
-    expected=3,
-)
+bridge_source = bridge_file.read_text(encoding="utf-8")
+legacy_module_check = "areModulesAvailable(arrayOf(engine.optionalModuleApi))"
+module_check_count = bridge_source.count(legacy_module_check)
+if module_check_count == 3:
+    replace_exact(
+        bridge_file,
+        legacy_module_check,
+        "areModulesAvailable(engine.optionalModuleApi)",
+        expected=3,
+    )
+elif module_check_count == 0 and '.put("bundled", true)' in bridge_source and '.put("scripts", JSONArray(K3MlKitOcr.AVAILABLE_SCRIPTS))' in bridge_source:
+    # Bundled ML Kit scripts do not use Google Play-services ModuleInstall.
+    pass
+else:
+    raise SystemExit("Unrecognized OCR model-install bridge; refusing an unsafe patch")
 
 old_block = """    private fun decodeImagePairBytes(imageBytes: ByteArray, maskBytes: ByteArray): InpaintDecoded =
         decodeImagePairBytes(imageBytes, 0, imageBytes.size, maskBytes, 0, maskBytes.size)
