@@ -53,13 +53,15 @@ elif module_check_count == 0 and '.put("bundled", false)' in bridge_source:
         raise SystemExit("Unbundled ML Kit bridge is missing GoogleMlKitTextModelManager.kt")
     manager_source = model_manager_file.read_text(encoding="utf-8")
     required_bridge_markers = (
-        "fun checkOcrModel(requestId: String, script: String)",
-        "fun installOcrModel(requestId: String, script: String)",
-        "GoogleMlKitTextModelManager.isScriptInstalled(appContext, normalized)",
-        "GoogleMlKitTextModelManager.installScript(appContext, normalized)",
+        "fun checkOcrModel(requestId: String)",
+        "fun installOcrModel(requestId: String)",
+        "GoogleMlKitTextModelManager.scriptStatus(appContext)",
+        "GoogleMlKitTextModelManager.installAllScripts(appContext)",
         '.put("managedBy", "Google Play services")',
         '.put("engine", "google-ml-kit")',
         '.put("bundled", false)',
+        '.put("scriptStatus", array)',
+        '.put("missingCount", statuses.size - ready)',
     )
     required_manager_markers = (
         "object GoogleMlKitTextModelManager",
@@ -70,10 +72,13 @@ elif module_check_count == 0 and '.put("bundled", false)' in bridge_source:
         "TextRecognition.getClient(KoreanTextRecognizerOptions.Builder().build())",
         "TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())",
         "ModuleInstall.getClient(context.applicationContext)",
-        ".areModulesAvailable(recognizer)",
+        "client.areModulesAvailable(recognizer).awaitResult()",
         "ModuleInstallRequest.newBuilder().setListener(listener)",
-        "requestBuilder.addApi(recognizer)",
+        "clients.forEach { requestBuilder.addApi(it) }",
         "client.installModules(requestBuilder.build()).awaitResult()",
+        "suspend fun scriptStatus(context: Context)",
+        "suspend fun installAllScripts(",
+        "before.filterNot { it.installed }",
         "ModuleInstallStatusUpdate.InstallState.STATE_COMPLETED",
         "ModuleInstallStatusUpdate.InstallState.STATE_FAILED",
         "ModuleInstallStatusUpdate.InstallState.STATE_CANCELED",
