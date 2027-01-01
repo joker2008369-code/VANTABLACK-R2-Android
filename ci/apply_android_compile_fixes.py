@@ -47,31 +47,32 @@ elif module_check_count == 0 and '.put("bundled", true)' in bridge_source and '.
     # Bundled ML Kit scripts do not use Google Play-services ModuleInstall.
     pass
 elif module_check_count == 0 and '.put("bundled", false)' in bridge_source:
-    # Validate the dedicated Unbundled/GMS path rather than accepting a loose marker.
+    # Validate the per-script Unbundled/GMS path rather than accepting a loose marker.
     model_manager_file = native / "GoogleMlKitTextModelManager.kt"
     if not model_manager_file.is_file():
         raise SystemExit("Unbundled ML Kit bridge is missing GoogleMlKitTextModelManager.kt")
     manager_source = model_manager_file.read_text(encoding="utf-8")
     required_bridge_markers = (
-        "fun checkOcrModel(requestId: String)",
-        "fun installOcrModel(requestId: String)",
-        "GoogleMlKitTextModelManager.areAllScriptsInstalled(appContext)",
-        "GoogleMlKitTextModelManager.installAllScripts(appContext)",
+        "fun checkOcrModel(requestId: String, script: String)",
+        "fun installOcrModel(requestId: String, script: String)",
+        "GoogleMlKitTextModelManager.isScriptInstalled(appContext, normalized)",
+        "GoogleMlKitTextModelManager.installScript(appContext, normalized)",
         '.put("managedBy", "Google Play services")',
         '.put("engine", "google-ml-kit")',
         '.put("bundled", false)',
     )
     required_manager_markers = (
         "object GoogleMlKitTextModelManager",
+        "private fun createRecognizer(script: String): TextRecognizer",
         "TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)",
         "TextRecognition.getClient(JapaneseTextRecognizerOptions.Builder().build())",
         "TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())",
         "TextRecognition.getClient(KoreanTextRecognizerOptions.Builder().build())",
         "TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())",
         "ModuleInstall.getClient(context.applicationContext)",
-        "areModulesAvailable(*clients.toTypedArray())",
+        ".areModulesAvailable(recognizer)",
         "ModuleInstallRequest.newBuilder().setListener(listener)",
-        "requestBuilder.addApi(it)",
+        "requestBuilder.addApi(recognizer)",
         "client.installModules(requestBuilder.build()).awaitResult()",
         "ModuleInstallStatusUpdate.InstallState.STATE_COMPLETED",
         "ModuleInstallStatusUpdate.InstallState.STATE_FAILED",
